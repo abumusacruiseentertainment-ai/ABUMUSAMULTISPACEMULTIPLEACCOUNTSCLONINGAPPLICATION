@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 /** Manual dependency container (no annotation processing framework needed for an app this size). */
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val database: MultiSpaceDatabase = MultiSpaceDatabase.build(appContext)
     val settings: SettingsStore = SettingsStore(appContext)
@@ -35,6 +35,8 @@ class AppContainer(context: Context) {
     val instances: InstanceRepository = InstanceRepository(database, engine, policy, admin, secure, catalog)
     val notifications: NotificationRepository = NotificationRepository(appContext, database, settings, policy, admin)
     val cloud: CloudSync = CloudSync(appContext, settings, secure)
+    val updates: com.abumusa.multispace.data.cloud.UpdateChecker =
+        com.abumusa.multispace.data.cloud.UpdateChecker()
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

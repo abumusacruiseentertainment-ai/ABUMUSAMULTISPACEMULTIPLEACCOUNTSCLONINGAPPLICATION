@@ -1,6 +1,5 @@
 package com.abumusa.multispace.ui
 
-import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -29,7 +28,6 @@ import com.abumusa.multispace.domain.SubscriptionTier
 import com.abumusa.multispace.domain.UpdateChannel
 import com.abumusa.multispace.engine.EngineCapability
 import com.abumusa.multispace.engine.LaunchOutcome
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -113,18 +111,6 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         _messages.tryEmit(message)
     }
 
-    private fun <T> track(label: String, block: suspend () -> T, onError: (Throwable) -> Unit = {}): suspend () -> T? =
-        {
-            _busy.value = label
-            val result = runCatching { block() }.onFailure { error ->
-                container.admin.reportError("ui:$label", error.message ?: error::class.java.simpleName, Severity.WARNING, error)
-                notify("$label failed: ${error.message ?: "unexpected error"}")
-                onError(error)
-            }
-            _busy.value = null
-            result.getOrNull()
-        }
-
     // ---------------------------------------------------------------- capability / provisioning
 
     fun refreshCapability() {
@@ -167,10 +153,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
     }.getOrDefault(false)
 
-    private fun appContext(): Context = container.settings.let {
-        // AppContainer is built from the application context; obtain it through the catalog's context holder.
-        container.engineCapabilityContext()
-    }
+    private fun appContext(): Context = container.appContext
 
     // ---------------------------------------------------------------- cloning actions
 
