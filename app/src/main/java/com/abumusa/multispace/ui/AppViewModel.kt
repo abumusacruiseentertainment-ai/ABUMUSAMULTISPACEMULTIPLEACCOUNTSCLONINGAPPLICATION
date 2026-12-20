@@ -25,6 +25,7 @@ import com.abumusa.multispace.domain.InstanceRules
 import com.abumusa.multispace.domain.PinHasher
 import com.abumusa.multispace.domain.Severity
 import com.abumusa.multispace.domain.SubscriptionTier
+import com.abumusa.multispace.domain.ThemeMode
 import com.abumusa.multispace.domain.UpdateChannel
 import com.abumusa.multispace.engine.EngineCapability
 import com.abumusa.multispace.engine.LaunchOutcome
