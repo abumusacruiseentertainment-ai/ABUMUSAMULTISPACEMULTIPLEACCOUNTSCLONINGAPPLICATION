@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ABUMUSA MULTI SPACE</string>
+    <string name="device_admin_label">ABUMUSA Multi Space device admin</string>
+    <string name="device_admin_description">Used to create and manage isolated Android profiles that host cloned application instances.</string>
+    <string name="notification_listener_label">Multi Space notification feed</string>
+</resources>
