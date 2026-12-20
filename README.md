@@ -39,12 +39,25 @@ app/src/test/    JVM unit tests for the pure domain layer
 
 Requirements: Android Studio (or JDK 17 + Android SDK 35), a connected device or emulator running API 30+.
 
+Use Gradle 8.9+ (AGP 8.7.3), JDK 17+, and Android SDK 35. No Gradle wrapper binaries are committed; let Android Studio generate the wrapper on first open, or run `gradle wrapper --gradle-version 8.11.1` once, then:
+
 ```bash
-./gradlew :app:assembleDebug          # APK
-./gradlew :app:testDebugUnitTest      # domain unit tests
+gradle :app:assembleDebug          # APK (or ./gradlew after generating the wrapper)
+gradle :app:testDebugUnitTest      # domain unit tests
 ```
 
 `minSdk = 29`, `targetSdk = 35`, Kotlin 2.0, Compose Material 3, Room with KSP.
+
+### Dependency lockfile and vulnerability scanning
+
+Dependency locking is enabled for all configurations in `app/build.gradle.kts`, so one Gradle command records every resolved version:
+
+```bash
+gradle :app:dependencies --write-locks   # writes app/gradle.lockfile
+git add app/gradle.lockfile && git commit -m "Add resolved dependency lockfile"
+```
+
+Commit `app/gradle.lockfile` so AppJet's dependency scan (OSV) and any CI scanner can inspect the real resolved graph. The lockfile cannot be generated in a headless environment without Gradle/Android SDK; it must be produced on a workstation or CI runner.
 
 ### Optional integrations (off by default)
 

@@ -67,6 +67,13 @@ ksp {
     arg("room.incremental", "true")
 }
 
+// Dependency locking lets `gradle :app:dependencies --write-locks` record exact resolved
+// versions in app/gradle.lockfile for reproducible builds and vulnerability scanning.
+// Missing entries resolve leniently, so a normal first build still works.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
