@@ -56,6 +56,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Runs inside the isolated profile: starts the cloned app / opens the store for that profile. -->
+        <activity
+            android:name=".engine.CloneTrampolineActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Device admin / profile owner component used for real Android user isolation. -->
         <receiver
             android:name=".engine.admin.MultiSpaceDeviceAdminReceiver"
