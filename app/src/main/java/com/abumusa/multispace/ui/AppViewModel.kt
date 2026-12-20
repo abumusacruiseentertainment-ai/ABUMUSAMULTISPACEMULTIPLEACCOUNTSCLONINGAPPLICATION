@@ -577,6 +577,33 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         return ((until - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
     }
 
+    /** True when Android's usage-access grant lets [StorageInspector] measure per-clone storage. */
+    fun hasUsageAccessForUi(): Boolean = runCatching { container.storage.hasUsageAccess() }.getOrDefault(false)
+
+    /**
+     * Called from the activity when it leaves the foreground. Auto-lock re-engages on return once
+     * [SettingsStore.AppSettings.autoLockSeconds] has elapsed (0 means lock immediately).
+     */
+    fun onAppBackgrounded() {
+        _backgroundedAt = System.currentTimeMillis()
+    }
+
+    /** Called from the activity when it returns to the foreground; re-engages the lock when due. */
+    fun onAppResumed() {
+        val s = container.settings.state.value
+        val since = _backgroundedAt
+        _backgroundedAt = 0L
+        if (since > 0L && s.appLockEnabled && container.secure.pinHash() != null) {
+            val elapsed = System.currentTimeMillis() - since
+            if (s.autoLockSeconds == 0 || elapsed >= s.autoLockSeconds * 1000L) {
+                _lock.value = _lock.value.copy(locked = true)
+            }
+        }
+        refreshLockUi()
+    }
+
+    private var _backgroundedAt: Long = 0L
+
     data class CapabilityUi(
         val loaded: Boolean = false,
         val backend: CloneBackend = CloneBackend.UNPROVISIONED,
