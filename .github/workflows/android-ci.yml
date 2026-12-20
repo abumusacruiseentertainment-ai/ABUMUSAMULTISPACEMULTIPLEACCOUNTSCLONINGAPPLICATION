@@ -10,37 +10,11 @@ permissions:
   contents: read
 
 jobs:
-  # Verify the real Android build and produce the resolved dependency graph.
-  build:
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-
-      - name: Resolve dependencies and write Gradle lockfile
-        run: gradle :app:assembleDebug :app:testDebugUnitTest --write-locks --no-daemon
-
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon
-
-      - name: Upload resolved dependency lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-lockfile
-          path: app/gradle.lockfile
-          if-no-files-found: error
-
-  # Manual job: generate app/gradle.lockfile with Gradle and commit it to the branch
-  # so the dependency security scan can inspect real resolved versions.
+  # Generates app/gradle.lockfile with real Gradle dependency resolution and commits it
+  # to the appjet branch so dependency security scans can inspect resolved versions.
   export-lockfile:
-    if: github.event_name == 'workflow_dispatch'
+    name: Export dependency lockfile
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -56,10 +30,22 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Write resolved dependency lockfile
-        run: gradle :app:assembleDebug :app:testDebugUnitTest --write-locks --no-daemon
+      - name: Install Android SDK platform 35
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          fi
 
-      - name: Commit lockfile if it changed
+      - name: Write resolved dependency lockfile
+        run: |
+          set -o pipefail
+          gradle :app:dependencies --write-locks --no-daemon --console=plain 2>&1 | tee /tmp/gradle-lockfile.log
+
+      - name: Commit lockfile to appjet
+        if: github.event_name == 'push' && github.ref == 'refs/heads/appjet'
         run: |
           if [ -z "$(git status --porcelain -- app/gradle.lockfile)" ]; then
             echo "app/gradle.lockfile is already up to date"
@@ -69,4 +55,101 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/gradle.lockfile
           git commit -m "chore: add resolved Gradle dependency lockfile"
-          git push
+          git push origin HEAD:appjet
+
+      - name: Upload resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-lockfile
+          path: app/gradle.lockfile
+          if-no-files-found: error
+
+      - name: Report lockfile generation failure
+        if: failure()
+        run: |
+          cp /tmp/gradle-lockfile.log ./gradle-lockfile-failure.log 2>/dev/null || true
+          if [ -f /tmp/gradle-lockfile.log ]; then
+            grep -E 'FAILURE|What went wrong|Could not|error:|e: |> Task .* FAILED' /tmp/gradle-lockfile.log | tail -n 60 | while IFS= read -r line; do
+              echo "::error title=Dependency lockfile generation::$line"
+            done
+            {
+              echo '### Dependency lockfile generation failure'
+              echo '```'
+              tail -n 200 /tmp/gradle-lockfile.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload lockfile failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lockfile-diagnostics
+          path: gradle-lockfile-failure.log
+          if-no-files-found: ignore
+
+  # Verifies the real Android build and unit tests, publishing diagnostics on failure.
+  build:
+    name: Android build and unit tests
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Android SDK platform 35
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          fi
+
+      - name: Resolve dependencies and write Gradle lockfile
+        run: |
+          set -o pipefail
+          gradle :app:dependencies --write-locks --no-daemon --console=plain 2>&1 | tee /tmp/gradle-build.log
+
+      - name: Assemble debug APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee -a /tmp/gradle-build.log
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tee -a /tmp/gradle-build.log
+
+      - name: Report Gradle build or test failure
+        if: failure()
+        run: |
+          if [ -f /tmp/gradle-build.log ]; then
+            cp /tmp/gradle-build.log ./gradle-build-failure.log
+            grep -E 'FAILURE|What went wrong|Could not|error:|e: |> Task .* FAILED|Execution failed' /tmp/gradle-build.log | tail -n 80 | while IFS= read -r line; do
+              echo "::error title=Gradle build or test failure::$line"
+            done
+            {
+              echo '### Gradle build or test failure output'
+              echo '```'
+              tail -n 250 /tmp/gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload build diagnostics and artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics
+          path: |
+            gradle-build-failure.log
+            app/build/outputs/apk/debug/*.apk
+            app/build/reports/tests/**
+          if-no-files-found: ignore
