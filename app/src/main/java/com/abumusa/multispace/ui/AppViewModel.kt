@@ -488,6 +488,28 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    // ---------------------------------------------------------------- user preferences
+
+    fun setThemeMode(mode: ThemeMode) = container.settings.setThemeMode(mode)
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        container.settings.setAppLockEnabled(enabled)
+        refreshLockUi()
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        container.settings.setBiometricEnabled(enabled)
+        refreshLockUi()
+    }
+
+    fun setAutoLockSeconds(seconds: Int) = container.settings.setAutoLockSeconds(seconds)
+
+    fun setHidePrivateSpaceBadge(hide: Boolean) = container.settings.setHidePrivateSpaceBadge(hide)
+
+    fun setNotificationsFeedEnabled(enabled: Boolean) = container.settings.setNotificationsFeedEnabled(enabled)
+
+    fun setOnboardingComplete(done: Boolean) = container.settings.setOnboardingComplete(done)
+
     // ---------------------------------------------------------------- app lock
 
     fun lockNow() {
