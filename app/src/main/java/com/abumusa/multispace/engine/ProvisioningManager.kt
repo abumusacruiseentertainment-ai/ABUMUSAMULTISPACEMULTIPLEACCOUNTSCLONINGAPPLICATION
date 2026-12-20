@@ -69,6 +69,27 @@ class ProvisioningManager(context: Context) {
         return ProvisioningState(backend, isAdminActive(), managed, secondary, detail)
     }
 
+    /**
+     * Lets Multi Space's own notification listener also receive notifications posted inside the
+     * managed profile. This is the documented Android 11+ profile-owner mechanism for listening to
+     * the work profile's notifications. Safe to call repeatedly; a no-op when Multi Space is not the
+     * profile owner.
+     */
+    fun allowOwnNotificationListener(): Boolean {
+        val manager = dpm ?: return false
+        if (!isProfileOwner() && !isDeviceOwner()) return false
+        return runCatching {
+            manager.setPermittedCrossProfileNotificationListeners(adminComponent, listOf(appContext.packageName))
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Cross-profile interaction consent state for this app (needed to launch clones from here). */
+    fun canInteractAcrossProfiles(): Boolean = runCatching {
+        appContext.getSystemService(android.content.pm.CrossProfileApps::class.java)
+            ?.canInteractAcrossProfiles() == true
+    }.getOrDefault(false)
+
     /** Consent flow for a managed (work) profile. Launch from an Activity. */
     fun managedProfileIntent(profileName: String = "Multi Space"): Intent =
         Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE).apply {

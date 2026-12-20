@@ -79,6 +79,9 @@ interface CatalogDao {
     @Query("SELECT * FROM app_catalog ORDER BY label COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<AppCatalogEntity>>
 
+    @Query("SELECT * FROM app_catalog ORDER BY label COLLATE NOCASE ASC")
+    suspend fun all(): List<AppCatalogEntity>
+
     @Query("SELECT * FROM app_catalog WHERE packageName = :packageName LIMIT 1")
     suspend fun byPackage(packageName: String): AppCatalogEntity?
 
