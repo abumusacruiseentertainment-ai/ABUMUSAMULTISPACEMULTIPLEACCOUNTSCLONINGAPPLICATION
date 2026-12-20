@@ -19,6 +19,9 @@ interface InstanceDao {
     @Query("SELECT * FROM clone_instances WHERE lastLaunchedAt IS NOT NULL ORDER BY launchCount DESC, createdAt ASC LIMIT :limit")
     fun observeFrequent(limit: Int): Flow<List<CloneInstanceEntity>>
 
+    @Query("SELECT * FROM clone_instances ORDER BY createdAt ASC")
+    suspend fun all(): List<CloneInstanceEntity>
+
     @Query("SELECT * FROM clone_instances WHERE id = :id")
     suspend fun byId(id: Long): CloneInstanceEntity?
 

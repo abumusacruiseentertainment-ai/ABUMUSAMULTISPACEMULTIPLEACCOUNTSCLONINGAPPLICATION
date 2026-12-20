@@ -207,13 +207,7 @@ class InstanceRepository(
     /** Refreshes every bound instance against real Android package state. */
     suspend fun refreshStates(): Int = withContext(Dispatchers.IO) {
         var changed = 0
-        dao.observeAll().let { _ -> }
-        val rows = db.instanceDao().let { d -> d.byId(0L); d }
-        // Room has no synchronous "all" query for instances; read through profiles/users instead.
-        val all = mutableListOf<CloneInstanceEntity>()
-        profileDao.all().forEach { profile -> all += dao.forUser(profile.userSerial) }
-        rows.hashCode()
-        all.distinctBy { it.id }.forEach { row ->
+        dao.all().forEach { row ->
             val userSerial = row.userSerial ?: return@forEach
             val installed = engine.verifyInstalled(row.packageName, userSerial)
             val nextState = if (installed) InstanceState.ACTIVE else InstanceState.UNAVAILABLE
@@ -332,7 +326,7 @@ class InstanceRepository(
     suspend fun refreshStorage(): Int = withContext(Dispatchers.IO) {
         var updated = 0
         val profiles = profileDao.all().associateBy { it.userSerial }
-        val rows = profiles.keys.flatMap { serial -> dao.forUser(serial) }.distinctBy { it.id }
+        val rows = dao.all()
         val now = System.currentTimeMillis()
         rows.forEach { row ->
             val userSerial = row.userSerial ?: return@forEach
