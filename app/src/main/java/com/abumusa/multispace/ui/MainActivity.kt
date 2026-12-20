@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,8 @@ private val NAV_ENTRIES = listOf(
 
 class MainActivity : FragmentActivity() {
 
+    private var boundViewModel: AppViewModel? = null
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,10 +107,13 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val vm: AppViewModel = viewModel(factory = factory)
-            val settings by vm.settings.collectAsStateSafe()
-            val lock by vm.lock.collectAsStateSafe()
-            val messages = remember { mutableStateOf<String?>(null) }
+            val settings by vm.settings.collectAsState()
+            val lock by vm.lock.collectAsState()
             val snackbarHostState = remember { SnackbarHostState() }
+            remember(vm) {
+                boundViewModel = vm
+                true
+            }
 
             LaunchedEffect(Unit) {
                 vm.messages.collect { msg ->
@@ -232,24 +238,18 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        viewModelInstance()?.onAppResumed()
+        boundViewModel?.onAppResumed()
     }
 
     override fun onStop() {
-        viewModelInstance()?.onAppBackgrounded()
+        boundViewModel?.onAppBackgrounded()
         super.onStop()
     }
-
-    private fun viewModelInstance(): AppViewModel? = null
 }
 
 @Composable
-private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectAsStateSafe() =
-    androidx.compose.runtime.collectAsState(this)
-
-@Composable
 private fun CapabilityBadge(vm: AppViewModel) {
-    val capability by vm.capability.collectAsStateSafe()
+    val capability by vm.capability.collectAsState()
     val label = when {
         !capability.loaded -> "checking"
         capability.canCreate -> "isolated: ready"
