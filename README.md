@@ -50,14 +50,19 @@ gradle :app:testDebugUnitTest      # domain unit tests
 
 ### Dependency lockfile and vulnerability scanning
 
-Dependency locking is enabled for all configurations in `app/build.gradle.kts`, so one Gradle command records every resolved version:
+Dependency locking is enabled for all configurations in `app/build.gradle.kts`, so building once with `--write-locks` records every resolved version. `:app:assembleDebug` resolves app dependencies (including debug-only tooling and KSP processors) and `:app:testDebugUnitTest` resolves test dependencies:
 
 ```bash
-gradle :app:dependencies --write-locks   # writes app/gradle.lockfile
+gradle :app:assembleDebug :app:testDebugUnitTest --write-locks   # writes app/gradle.lockfile
 git add app/gradle.lockfile && git commit -m "Add resolved dependency lockfile"
 ```
 
-Commit `app/gradle.lockfile` so AppJet's dependency scan (OSV) and any CI scanner can inspect the real resolved graph. The lockfile cannot be generated in a headless environment without Gradle/Android SDK; it must be produced on a workstation or CI runner.
+Commit `app/gradle.lockfile` so AppJet's dependency scan (OSV) and any CI scanner can inspect the real resolved graph. The lockfile cannot be produced in a headless environment without Gradle/Android SDK; it must be generated on a workstation or CI runner.
+
+An Android-capable workflow is included at `.github/workflows/android-ci.yml`:
+
+* **Android CI** (push / pull request) runs the domain unit tests and assembles the debug APK on GitHub's Android runners, and uploads `app/gradle.lockfile` as the `gradle-lockfile` artifact.
+* **Export dependency lockfile** (manual `workflow_dispatch`) runs the same resolution and commits `app/gradle.lockfile` back to the selected branch, after which the dependency security scan can inspect real resolved versions. The job needs workflow write permission (repository Settings → Actions → General → Workflow permissions); enable "Read and write permissions" if the push is rejected.
 
 ### Optional integrations (off by default)
 
